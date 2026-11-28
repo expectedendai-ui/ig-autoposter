@@ -18,12 +18,14 @@
 //   GET /publish?key=…&file=<stem>[&probe=1]   post one item now (probe = let Instagram check it, never post)
 //   GET /cadence?key=…[&days=1,3,5&hour=15]    read or change the weekly rhythm
 //   GET /tick?key=…                run the hourly job now
+//   GET /insights?key=…[&days=30][&format=tsv|json]   per-post numbers for everything published in the window
+//   GET /account?key=…             account-level numbers (reach, followers, online hours, demographics)
 //
 // Secrets (wrangler secret put …): IG_APP_ID, IG_APP_SECRET, ADMIN_KEY
 // Vars (wrangler.jsonc): GITHUB_REPO, GITHUB_BRANCH, TIMEZONE, CADENCE_DAYS, CADENCE_HOUR
 
 const IG = "https://graph.instagram.com";
-const SCOPE = "instagram_business_basic,instagram_business_content_publish";
+const SCOPE = "instagram_business_basic,instagram_business_content_publish,instagram_business_manage_insights";
 
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,OPTIONS" };
 const J = (o, s = 200) => new Response(JSON.stringify(o, null, 2), { status: s, headers: { "content-type": "application/json; charset=utf-8", ...CORS } });
@@ -219,6 +221,123 @@ async function status(env) {
   };
 }
 
+// ---- insights (read only; numbers are served here, never committed to the public repo) ----
+const igGet = (path, params) => fetch(`${IG}/${path}?${new URLSearchParams(params)}`).then((x) => x.json());
+const apiError = (r) => (r && r.error ? r.error.message || JSON.stringify(r.error) : null);
+const unixNow = () => Math.floor(Date.now() / 1000);
+const DAY_S = 86400;
+// stem -> job: drop the YYYY-MM-DD__ date prefix; stems never carry an extension.
+const jobName = (stem) => String(stem).replace(/^\d{4}-\d{2}-\d{2}__/, "");
+const round1 = (n) => (n == null ? "" : Math.round(n * 10) / 10);
+
+// Every post this worker published: media id -> stem (KV keys posted_<stem> hold the Instagram media id).
+async function postedMap(env) {
+  const out = new Map();
+  let cursor;
+  do {
+    const page = await env.KV.list({ prefix: "posted_", cursor });
+    for (const k of page.keys) { const id = await env.KV.get(k.name); if (id) out.set(id, k.name.slice("posted_".length)); }
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return out;
+}
+// The account's media in the window (newest first), one page at a time, stopping once we pass the cutoff.
+async function recentMedia(token, sinceMs) {
+  const out = [];
+  let url = `${IG}/me/media?${new URLSearchParams({ fields: "id,permalink,timestamp,media_type,media_product_type", limit: "50", access_token: token })}`;
+  for (let i = 0; url && i < 20; i++) {
+    const r = await fetch(url).then((x) => x.json());
+    if (apiError(r)) throw new Error("media list: " + apiError(r));
+    let past = false;
+    for (const m of r.data || []) { if (new Date(m.timestamp).getTime() < sinceMs) { past = true; break; } out.push(m); }
+    url = past ? null : (r.paging && r.paging.next) || null;
+  }
+  return out;
+}
+const REEL_METRICS = ["views", "reach", "saved", "shares", "likes", "comments", "total_interactions", "ig_reels_avg_watch_time", "ig_reels_video_view_total_time"];
+const FEED_METRICS = ["views", "reach", "saved", "shares", "likes", "comments", "total_interactions"];
+const BASIC_METRICS = ["reach", "saved", "shares", "likes", "comments"];
+// Ask for the full set first, then narrower sets if Instagram rejects a name for this media type.
+async function mediaInsights(token, m) {
+  const isReel = m.media_product_type === "REELS" || m.media_type === "VIDEO";
+  const tries = isReel ? [REEL_METRICS, FEED_METRICS, BASIC_METRICS] : [FEED_METRICS, BASIC_METRICS];
+  let err = null;
+  for (const metrics of tries) {
+    const r = await igGet(`${m.id}/insights`, { metric: metrics.join(","), access_token: token });
+    if (!apiError(r)) {
+      const v = {};
+      for (const d of r.data || []) v[d.name] = d.total_value && d.total_value.value != null ? d.total_value.value : d.values && d.values[0] ? d.values[0].value : null;
+      return { values: v, error: null };
+    }
+    err = apiError(r);
+  }
+  return { values: {}, error: err };
+}
+const INSIGHT_COLUMNS = ["job", "posted_on", "hours_since_post", "views", "reach", "avg_watch_s", "watch_total_s", "sends", "saves", "likes", "comments", "permalink", "error"];
+async function insightsRows(env, days) {
+  const t = await getToken(env);
+  if (!t) throw new Error("Instagram not connected: open /auth");
+  const { tz } = cfg(env);
+  const since = Date.now() - days * 864e5;
+  const posted = await postedMap(env);
+  const rows = [];
+  for (const m of await recentMedia(t.token, since)) {
+    const stem = posted.get(m.id);
+    if (!stem) continue; // not published by this worker
+    const postedAt = new Date(m.timestamp);
+    const { values: v, error } = await mediaInsights(t.token, m);
+    rows.push({
+      job: jobName(stem),
+      posted_on: postedAt.toLocaleDateString("en-CA", { timeZone: tz }),
+      hours_since_post: round1((Date.now() - postedAt.getTime()) / 36e5),
+      views: v.views ?? "", reach: v.reach ?? "",
+      avg_watch_s: v.ig_reels_avg_watch_time != null ? round1(v.ig_reels_avg_watch_time / 1000) : "",
+      watch_total_s: v.ig_reels_video_view_total_time != null ? round1(v.ig_reels_video_view_total_time / 1000) : "",
+      sends: v.shares ?? "", saves: v.saved ?? "", likes: v.likes ?? "", comments: v.comments ?? "",
+      permalink: m.permalink || "", error: error || "",
+    });
+  }
+  return rows;
+}
+const tsv = (rows, cols) => [cols.join("\t"), ...rows.map((r) => cols.map((c) => String(r[c] ?? "").replace(/[\t\r\n]+/g, " ")).join("\t"))].join("\n") + "\n";
+const TSV = (text) => new Response(text, { headers: { "content-type": "text/tab-separated-values; charset=utf-8", ...CORS } });
+
+// One account metric; a refused metric becomes {metric, error} instead of failing the whole answer.
+async function accountMetric(token, metric, params, fallback) {
+  let r = await igGet("me/insights", { metric, access_token: token, ...params });
+  if (apiError(r) && fallback) r = await igGet("me/insights", { metric, access_token: token, ...fallback });
+  if (apiError(r)) return { metric, error: apiError(r) };
+  const d = (r.data || [])[0] || {};
+  const out = { metric, period: d.period || params.period || null };
+  if (d.total_value) out.total_value = d.total_value;
+  if (d.values) out.values = d.values;
+  return out;
+}
+async function accountInsights(env) {
+  const t = await getToken(env);
+  if (!t) throw new Error("Instagram not connected: open /auth");
+  const token = t.token;
+  const until = unixNow(), since = until - 30 * DAY_S;
+  const me = await igGet("me", { fields: "id,username,followers_count,media_count", access_token: token });
+  const followers = Number(me.followers_count ?? NaN);
+  const daily = {};
+  // reach is the only one of these Instagram still serves as a time series; the rest return a total.
+  for (const metric of ["reach", "follower_count", "profile_views", "accounts_engaged"]) {
+    daily[metric] = await accountMetric(token, metric, { period: "day", since, until, metric_type: "time_series" }, { period: "day", since, until, metric_type: "total_value" });
+  }
+  const online = await accountMetric(token, "online_followers", { period: "lifetime", since, until });
+  const demographics = {};
+  for (const metric of ["follower_demographics", "engaged_audience_demographics"]) {
+    demographics[metric] = {};
+    for (const breakdown of ["age,gender", "country", "city"]) {
+      demographics[metric][breakdown] = Number.isFinite(followers) && followers < 100
+        ? { metric, breakdown, error: `Instagram withholds demographics under 100 followers (account has ${followers})` }
+        : { breakdown, ...(await accountMetric(token, metric, { period: "lifetime", metric_type: "total_value", timeframe: "this_month", breakdown })) };
+    }
+  }
+  return { at: new Date().toISOString(), account: apiError(me) ? { error: apiError(me) } : me, window: { since: new Date(since * 1000).toISOString().slice(0, 10), until: new Date(until * 1000).toISOString().slice(0, 10) }, daily, online_followers: online, demographics };
+}
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
@@ -236,6 +355,12 @@ export default {
     if (!env.ADMIN_KEY || key !== env.ADMIN_KEY) return J({ error: "unauthorized" }, 401);
     try {
       if (u.pathname === "/tick") return J(await runTick(env));
+      if (u.pathname === "/insights") {
+        const days = Math.min(365, Math.max(1, Number(u.searchParams.get("days")) || 30));
+        const rows = await insightsRows(env, days);
+        return u.searchParams.get("format") === "json" ? J({ days, rows }) : TSV(tsv(rows, INSIGHT_COLUMNS));
+      }
+      if (u.pathname === "/account") return J(await accountInsights(env));
       if (u.pathname === "/publish") {
         const en = u.searchParams.get("enable");
         if (en === "1" || en === "0") { await env.KV.put("publish_enabled", en); return J({ auto_publish: en === "1" }); }

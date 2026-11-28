@@ -67,6 +67,30 @@ All need `?key=<ADMIN_KEY>`:
 - `/publish?file=<name>`: post one item right now
 - `/cadence?days=1,3,5&hour=15`: change the weekly rhythm without redeploying
 - `/tick`: run the hourly job now
+- `/insights`: one row per post published in the last 30 days (`&days=90` for more, `&format=json` for JSON), see below
+- `/account`: account-level insights as JSON (daily reach, follower count, profile views, accounts engaged for the last 30 days; the hours your followers are online; follower and engaged-audience demographics by age and gender, country and city once you have 100 followers)
+
+## Reading your results
+
+The worker can also read the numbers back from Instagram, so a tool of your own (or a spreadsheet) can tell which posts worked. Nothing is cached and nothing is written to the repo: the repo is public, the numbers stay behind your admin key.
+
+Turn it on once:
+
+1. Deploy this version (`npx wrangler deploy` in `worker/`).
+2. In the Meta app's Instagram Login settings, add the permission `instagram_business_manage_insights` next to the two it already has. An app that serves only your own accounts needs no App Review for it.
+3. Open `/auth` once more so the token carries the new permission.
+
+Then `/insights?key=<ADMIN_KEY>` returns a tab-separated table with a header row and these columns:
+
+`job` (the file name without extension or `YYYY-MM-DD__` prefix), `posted_on`, `hours_since_post`, `views`, `reach`, `avg_watch_s`, `watch_total_s`, `sends` (shares), `saves`, `likes`, `comments`, `permalink`, `error`.
+
+The watch-time columns are in seconds and only filled for reels. A post Instagram refuses to report on keeps its row with the reason in `error`, so one odd post never breaks the pull. Instagram's numbers can lag by up to 48 hours. Pull into a file like this:
+
+```bash
+curl -s "https://<worker>/insights?key=$ADMIN_KEY" > /tmp/insights.tsv
+```
+
+`/account?key=<ADMIN_KEY>` returns JSON. When Instagram withholds a metric (under 100 followers, or a name it no longer serves) that entry is `{"metric": ..., "error": <Instagram's message>}` and the rest still comes through.
 
 ## Limits worth knowing
 
