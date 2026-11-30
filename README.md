@@ -92,6 +92,16 @@ curl -s "https://<worker>/insights?key=$ADMIN_KEY" > /tmp/insights.tsv
 
 `/account?key=<ADMIN_KEY>` returns JSON. When Instagram withholds a metric (under 100 followers, or a name it no longer serves) that entry is `{"metric": ..., "error": <Instagram's message>}` and the rest still comes through.
 
+## Big videos: host them elsewhere (queue.json)
+
+GitHub refuses files over 100 MB, and a sharp 90 second reel is often 150 MB. Put those on any public host (a Cloudflare R2 bucket with its public URL on is free for 10 GB) and list them in `queue.json` at the repo root:
+
+```json
+{"items": [{"stem": "psalm-23", "url": "https://pub-xxxx.r2.dev/psalm-23.mp4", "type": "REEL", "caption": "…", "date": "2026-12-01"}]}
+```
+
+`prepare.py` adds them to `manifest.json` next to the files from `images/` (the stem must be unique, a pinned `date` wins, no date means the next open slot). Nothing is downloaded or re-encoded: make sure the file already meets Instagram's reel limits (MP4, H.264 High 4.1, 30 fps, AAC, 9:16, under 15 minutes). The Worker treats them like any other post.
+
 ## Limits worth knowing
 
 - Instagram caps how many posts an account can publish through the API in 24 hours; check Meta's current limit if you post a lot.

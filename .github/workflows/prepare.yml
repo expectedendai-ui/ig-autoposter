@@ -6,7 +6,7 @@ name: Prepare media
 on:
   push:
     branches: [main]
-    paths: ["images/**", "plan.json", "captions.txt", "scripts/**", ".github/workflows/prepare.yml"]
+    paths: ["images/**", "plan.json", "queue.json", "captions.txt", "scripts/**", ".github/workflows/prepare.yml"]
   workflow_dispatch:
 
 permissions:

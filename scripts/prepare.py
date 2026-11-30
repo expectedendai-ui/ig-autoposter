@@ -176,6 +176,19 @@ def main():
             import shutil
             print(f"remove {old.name}/ (carousel deleted)"); shutil.rmtree(old)
             for k in [k for k in state if k.startswith(old.name + "/")]: state.pop(k)
+    # queue.json: posts whose media is hosted elsewhere (an R2 bucket, any public URL), for files too big for GitHub.
+    # {"items": [{"stem": "psalm-23", "url": "https://.../psalm-23.mp4", "type": "REEL", "caption": "...", "date": "2026-12-01"}]}
+    qfile = ROOT / "queue.json"
+    if qfile.exists():
+        for q in json.loads(qfile.read_text(encoding="utf-8")).get("items", []):
+            stem = slug(str(q.get("stem") or "")); url = q.get("url")
+            if not stem or not url: continue
+            if stem in seen:
+                print(f"skip duplicate stem {stem} (queue.json)"); continue
+            seen.add(stem)
+            date = q.get("date") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(q.get("date") or "")) else None
+            items.append({"stem": stem, "file": None, "url": url, "type": (q.get("type") or "REEL").upper(), "caption": q.get("caption") or "",
+                          "date": ov.get(stem, {}).get("date") or date, "source": "queue.json", "bytes": int(q.get("bytes") or 0)})
     items.sort(key=lambda it: ((it["date"] or "9999"), it["stem"]))
     manifest = {"platform": "instagram", "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "count": len(items), "items": items}
     (ROOT / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
