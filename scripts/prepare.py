@@ -188,7 +188,8 @@ def main():
             seen.add(stem)
             date = q.get("date") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(q.get("date") or "")) else None
             items.append({"stem": stem, "file": None, "url": url, "type": (q.get("type") or "REEL").upper(), "caption": q.get("caption") or "",
-                          "date": ov.get(stem, {}).get("date") or date, "source": "queue.json", "bytes": int(q.get("bytes") or 0)})
+                          "date": ov.get(stem, {}).get("date") or date, "source": "queue.json", "bytes": int(q.get("bytes") or 0),
+                          **({"hour": int(q["hour"])} if str(q.get("hour", "")).isdigit() and 0 <= int(q["hour"]) <= 23 else {})})
     items.sort(key=lambda it: ((it["date"] or "9999"), it["stem"]))
     manifest = {"platform": "instagram", "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "count": len(items), "items": items}
     (ROOT / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

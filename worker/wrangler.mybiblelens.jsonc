@@ -1,0 +1,18 @@
+{
+  // The @mybiblelens copy of the poster (one Worker per Instagram account). Deploy with:
+  //   npx wrangler deploy -c wrangler.mybiblelens.jsonc
+  // Secrets (set once, same -c flag): IG_APP_ID, IG_APP_SECRET, ADMIN_KEY.
+  "name": "mybiblelens-poster",
+  "main": "index.js",
+  "compatibility_date": "2026-01-01",
+  "triggers": { "crons": ["0 * * * *"] },
+  "observability": { "enabled": true },
+  "kv_namespaces": [{ "binding": "KV", "id": "a4df51a47fe9465197fc1417d2e63573" }],
+  "vars": {
+    "GITHUB_REPO": "expectedendai-ui/ig-autoposter",
+    "GITHUB_BRANCH": "main",
+    "TIMEZONE": "America/New_York",
+    "CADENCE_DAYS": "1,2,4,5",   // Mon Tue Thu Fri (reels from Reel Studio carry pinned dates anyway)
+    "CADENCE_HOUR": "15"
+  }
+}

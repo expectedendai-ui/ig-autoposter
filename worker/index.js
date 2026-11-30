@@ -114,7 +114,9 @@ async function schedule(env, fresh = false) {
     const stem = String(it.stem);
     const e = { stem, url: it.url, children: Array.isArray(it.children) ? it.children : null, caption: it.caption || "",
       type: it.type === "CAROUSEL" ? "CAROUSEL" : it.type === "REEL" || isVideo(it.url) ? "REEL" : "IMAGE",
-      date: /^\d{4}-\d{2}-\d{2}$/.test(it.date || "") ? it.date : null, posted: (await env.KV.get("posted_" + stem)) || null };
+      date: /^\d{4}-\d{2}-\d{2}$/.test(it.date || "") ? it.date : null, posted: (await env.KV.get("posted_" + stem)) || null,
+      // an item may carry its own local hour (0 to 23), for two posts a day at different times; else the cadence hour
+      hour: Number.isInteger(it.hour) && it.hour >= 0 && it.hour <= 23 ? it.hour : null };
     if (e.date) taken.add(e.date);
     out.push(e);
   }
@@ -126,7 +128,7 @@ async function schedule(env, fresh = false) {
       if (cad.days.includes(weekdayOf(d)) && !taken.has(d)) { e.date = d; taken.add(d); d = addDays(d, 1); break; }
     }
   }
-  return out.sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  return out.sort((a, b) => (a.date || "").localeCompare(b.date || "") || ((a.hour ?? cad.hour) - (b.hour ?? cad.hour)));
 }
 // Due = not posted, and its date is in the past, or it is today and the posting hour has arrived.
 // Items more than 2 days late are skipped instead of flooding your feed after an outage.
@@ -134,7 +136,7 @@ async function dueItems(env, items) {
   const { tz } = cfg(env);
   const cad = await getCadence(env);
   const today = localDate(tz), hour = localHour(tz);
-  return items.filter((e) => !e.posted && e.date && (e.date < today || (e.date === today && hour >= cad.hour)) && e.date >= localDate(tz, -2));
+  return items.filter((e) => !e.posted && e.date && (e.date < today || (e.date === today && hour >= (e.hour ?? cad.hour))) && e.date >= localDate(tz, -2));
 }
 
 // ---- Instagram publishing ----
@@ -212,7 +214,7 @@ async function status(env) {
   const { tz, repo } = cfg(env);
   const t = await getToken(env);
   let next = [];
-  try { next = (await schedule(env)).filter((e) => !e.posted).slice(0, 5).map((e) => ({ date: e.date, type: e.type, stem: e.stem })); } catch (e) { next = [{ error: errText(e) }]; }
+  try { next = (await schedule(env)).filter((e) => !e.posted).slice(0, 5).map((e) => ({ date: e.date, hour: e.hour, type: e.type, stem: e.stem })); } catch (e) { next = [{ error: errText(e) }]; }
   return {
     app_configured: !!(env.IG_APP_ID && env.IG_APP_SECRET), connected: !!t, token_expires: t ? new Date(t.expires_at).toISOString() : null,
     auto_publish: (await env.KV.get("publish_enabled")) === "1", repo, timezone: tz, now: `${localDate(tz)} ${String(localHour(tz)).padStart(2, "0")}:00`,

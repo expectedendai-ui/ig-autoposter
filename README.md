@@ -100,7 +100,7 @@ GitHub refuses files over 100 MB, and a sharp 90 second reel is often 150 MB. Pu
 {"items": [{"stem": "psalm-23", "url": "https://pub-xxxx.r2.dev/psalm-23.mp4", "type": "REEL", "caption": "…", "date": "2026-12-01"}]}
 ```
 
-`prepare.py` adds them to `manifest.json` next to the files from `images/` (the stem must be unique, a pinned `date` wins, no date means the next open slot). Nothing is downloaded or re-encoded: make sure the file already meets Instagram's reel limits (MP4, H.264 High 4.1, 30 fps, AAC, 9:16, under 15 minutes). The Worker treats them like any other post.
+`prepare.py` adds them to `manifest.json` next to the files from `images/` (the stem must be unique, a pinned `date` wins, no date means the next open slot; an optional `"hour": 8` posts that item at 8:00 local instead of the cadence hour, so two items can share a date and go out morning and evening). Nothing is downloaded or re-encoded: make sure the file already meets Instagram's reel limits (MP4, H.264 High 4.1, 30 fps, AAC, 9:16, under 15 minutes). The Worker treats them like any other post.
 
 ## Limits worth knowing
 
