@@ -5,7 +5,7 @@ name: Prepare media
 # manifest every hour and books each file on the next open slot.
 on:
   push:
-    branches: [main]
+    branches: [main, thewatercheck-posts]
     paths: ["images/**", "plan.json", "queue.json", "captions.txt", "scripts/**", ".github/workflows/prepare.yml"]
   workflow_dispatch:
 
