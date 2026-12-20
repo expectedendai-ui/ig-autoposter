@@ -7,7 +7,7 @@
   "compatibility_date": "2026-01-01",
   "triggers": { "crons": ["0 * * * *"] },
   "observability": { "enabled": true },
-  "kv_namespaces": [{ "binding": "KV", "id": "PASTE_THEWATERCHECK_KV_ID" }],
+  "kv_namespaces": [{ "binding": "KV", "id": "ddb26a201228473fa746593c5d75357e" }],
   "vars": {
     "GITHUB_REPO": "expectedendai-ui/ig-autoposter",
     "GITHUB_BRANCH": "thewatercheck-posts",
