@@ -143,6 +143,7 @@ def main():
             "stem": stem, "file": f"ready/{stem}/01.jpg", "url": children[0],
             "type": "CAROUSEL", "children": children, "caption": caption,
             "date": o.get("date") or date, "source": f"images/{folder.name}/",
+            **({"hour": int(o["hour"])} if str(o.get("hour", "")).isdigit() and 0 <= int(o["hour"]) <= 23 else {}),  # plan.json may pin a local hour
             "bytes": sum((outdir / f"{n:02d}.jpg").stat().st_size for n in range(1, len(slides) + 1)),
         })
     for src in sources:
@@ -166,6 +167,7 @@ def main():
             "stem": stem, "file": f"ready/{out.name}", "url": RAW + out.name,
             "type": "REEL" if is_video else "IMAGE", "caption": caption,
             "date": o.get("date") or date, "source": f"images/{src.name}",
+            **({"hour": int(o["hour"])} if str(o.get("hour", "")).isdigit() and 0 <= int(o["hour"]) <= 23 else {}),  # plan.json may pin a local hour
             "bytes": out.stat().st_size,
         })
     # clean up ready files whose source is gone

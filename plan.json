@@ -1,1 +1,29 @@
-{"posts": []}
+{
+ "posts": [
+  {
+   "file": "2026-12-22-carousel-scripture-canvas-new",
+   "date": "2026-12-21",
+   "hour": 21
+  },
+  {
+   "file": "2026-12-23-carousel-pick-the-mood",
+   "date": "2026-12-22",
+   "hour": 0
+  },
+  {
+   "file": "2026-12-24-carousel-eight-things",
+   "date": "2026-12-22",
+   "hour": 3
+  },
+  {
+   "file": "2026-12-26-carousel-sermon-deck",
+   "date": "2026-12-22",
+   "hour": 8
+  },
+  {
+   "file": "2026-12-28-carousel-journey",
+   "date": "2026-12-22",
+   "hour": 11
+  }
+ ]
+}
