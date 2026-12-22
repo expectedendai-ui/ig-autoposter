@@ -13,6 +13,10 @@
     "GITHUB_BRANCH": "main",
     "TIMEZONE": "America/New_York",
     "CADENCE_DAYS": "1,2,4,5",   // Mon Tue Thu Fri (reels from Reel Studio carry pinned dates anyway)
-    "CADENCE_HOUR": "15"
+    "CADENCE_HOUR": "15",
+    // YouTube and Facebook descriptions (more.js)
+    "SITE": "https://mybiblelens.us/",
+    "FOOTER_TAGS": "#ChristianWomen #ScriptureCanvas #BibleStudy #MyBibleLens",
+    "FOOTER": "Instagram: https://www.instagram.com/mybiblelens/\nWebsite: https://mybiblelens.us/"
   }
 }

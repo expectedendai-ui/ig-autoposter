@@ -70,6 +70,28 @@ All need `?key=<ADMIN_KEY>`:
 - `/insights`: one row per post published in the last 30 days (`&days=90` for more, `&format=json` for JSON), see below
 - `/account`: account-level insights as JSON (daily reach, follower count, profile views, accounts engaged for the last 30 days; the hours your followers are online; follower and engaged-audience demographics by age and gender, country and city once you have 100 followers)
 
+## YouTube Shorts and Facebook too
+
+`worker/more.js` sends each post on after Instagram has it. Both are optional and start **off**.
+
+- **YouTube:** turn on the YouTube Data API v3 in a Google Cloud project, publish the app, make a Web OAuth client with the redirect URI `https://<your-worker>.workers.dev/yt/callback`, and set the secrets `YT_CLIENT_ID` and `YT_CLIENT_SECRET`. Open `/yt/auth?key=<ADMIN_KEY>`, then turn it on with `/more?key=<ADMIN_KEY>&yt=1`. Reels only: YouTube has no carousels.
+- **Facebook Page:** set `FB_APP_ID` and `FB_APP_SECRET`, open `/fb/auth?key=<ADMIN_KEY>`, then `/more?key=<ADMIN_KEY>&fb=1`. Leave it off if Instagram's own sharing already reaches Facebook, or everything posts twice.
+- `/more?key=<ADMIN_KEY>&to=yt&file=<name>&probe=1` uploads one reel as private, to look at first.
+
+Only posts dated on or after the day you turn it on go out, never twice, and a problem there never holds up Instagram.
+
+### Where @mybiblelens posts (2026-12-22)
+
+"Post" means all five.
+
+| | How | State |
+|---|---|---|
+| Instagram | this Worker | on |
+| YouTube Shorts | this Worker | on since 2026-12-22 |
+| Pinterest | Pinterest pulls from Instagram by itself | connected, up to 3 days behind |
+| Facebook | Instagram's own sharing | turned on, not confirmed yet |
+| TikTok (@mybiblelensapp) | by hand in TikTok Studio's scheduler | TikTok does not approve tools made for your own account |
+
 ## Reading your results
 
 The worker can also read the numbers back from Instagram, so a tool of your own (or a spreadsheet) can tell which posts worked. Nothing is cached and nothing is written to the repo: the repo is public, the numbers stay behind your admin key.

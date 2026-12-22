@@ -19,10 +19,13 @@
 //   GET /cadence?key=…[&days=1,3,5&hour=15]    read or change the weekly rhythm
 //   GET /tick?key=…                run the hourly job now
 //   GET /insights?key=…[&days=30][&format=tsv|json]   per-post numbers for everything published in the window
+//   GET /more?key=…                the same posts on YouTube Shorts and a Facebook Page: see more.js
 //   GET /account?key=…             account-level numbers (reach, followers, online hours, demographics)
 //
 // Secrets (wrangler secret put …): IG_APP_ID, IG_APP_SECRET, ADMIN_KEY
 // Vars (wrangler.jsonc): GITHUB_REPO, GITHUB_BRANCH, TIMEZONE, CADENCE_DAYS, CADENCE_HOUR
+
+import { NAMES, finishLogin, loginUrl, moreStatus, pending, send } from "./more.js";
 
 const IG = "https://graph.instagram.com";
 const SCOPE = "instagram_business_basic,instagram_business_content_publish,instagram_business_manage_insights";
@@ -202,11 +205,22 @@ async function autoPublish(env, mode = "publish") {
   for (const e of await dueItems(env, items)) results.push(await publishItem(env, e, mode));
   return { due: results.length, results };
 }
+const moreLog = (env) => ({
+  ok: (message, permalink) => pushHistory(env, { at: new Date().toISOString(), ok: true, where: "more", message, permalink }),
+  fail: (where, e) => recordError(env, where, e),
+});
+async function autoMore(env) {
+  const results = [];
+  for (const { to, e } of await pending(env, await schedule(env), localDate(cfg(env).tz, -2))) results.push(await send(env, to, e, false, moreLog(env)));
+  return results;
+}
 async function runTick(env) {
   const { tz } = cfg(env);
   const out = { at: new Date().toISOString(), local: `${localDate(tz)} ${String(localHour(tz)).padStart(2, "0")}:00` };
   try { await maybeRefresh(env); } catch (e) { await recordError(env, "refresh", e); }
   try { out.publish = await autoPublish(env); } catch (e) { out.publish = { error: errText(e) }; await recordError(env, "tick", e); }
+  // After Instagram, and on its own: a YouTube or Facebook problem never stops an Instagram post.
+  try { out.more = await autoMore(env); } catch (e) { out.more = { error: errText(e) }; await recordError(env, "more", e); }
   await env.KV.put("last_run", JSON.stringify(out));
   return out;
 }
@@ -218,7 +232,7 @@ async function status(env) {
   return {
     app_configured: !!(env.IG_APP_ID && env.IG_APP_SECRET), connected: !!t, token_expires: t ? new Date(t.expires_at).toISOString() : null,
     auto_publish: (await env.KV.get("publish_enabled")) === "1", repo, timezone: tz, now: `${localDate(tz)} ${String(localHour(tz)).padStart(2, "0")}:00`,
-    cadence: await getCadence(env), next, last_run: await kvJson(env, "last_run", null), last_error: await kvJson(env, "last_error", null),
+    more: await moreStatus(env), cadence: await getCadence(env), next, last_run: await kvJson(env, "last_run", null), last_error: await kvJson(env, "last_error", null),
     history: (await kvJson(env, "history", [])).slice(0, 12),
   };
 }
@@ -345,18 +359,40 @@ export default {
     const u = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     if (u.pathname === "/" || u.pathname === "/status") return J(await status(env));
-    if (u.pathname === "/plan") { try { return J({ cadence: await getCadence(env), items: await schedule(env, u.searchParams.get("refresh") === "1") }); } catch (e) { return J({ error: errText(e) }, 500); } }
+    if (u.pathname === "/plan") { try {
+      const items = await schedule(env, u.searchParams.get("refresh") === "1");
+      for (const { to, e } of await pending(env, items, localDate(cfg(env).tz, -2))) (e.waiting = e.waiting || []).push(to); // still needs its video file
+      return J({ cadence: await getCadence(env), items });
+    } catch (e) { return J({ error: errText(e) }, 500); } }
     if (u.pathname === "/auth") {
       if (!env.IG_APP_ID) return HTML("<h2>Set the IG_APP_ID and IG_APP_SECRET secrets first.</h2>", 400);
       const p = new URLSearchParams({ client_id: env.IG_APP_ID, redirect_uri: redirectUri(req), response_type: "code", scope: SCOPE });
       return Response.redirect(`https://www.instagram.com/oauth/authorize?${p}`, 302);
     }
     if (u.pathname === "/callback") return handleCallback(env, req);
+    const back = u.pathname.match(/^\/(yt|fb)\/callback$/);
+    if (back) {
+      try { return HTML(`<h2>Connected.</h2><p>Linked ${esc(await finishLogin(env, req, back[1]))}. You can close this tab.</p>`); }
+      catch (e) { return HTML(`<h2>Not connected.</h2><p>${esc(errText(e))}</p>`, 400); }
+    }
 
     const key = u.searchParams.get("key") || req.headers.get("x-admin-key");
     if (!env.ADMIN_KEY || key !== env.ADMIN_KEY) return J({ error: "unauthorized" }, 401);
     try {
       if (u.pathname === "/tick") return J(await runTick(env));
+      const login = u.pathname.match(/^\/(yt|fb)\/auth$/);
+      if (login) return Response.redirect(await loginUrl(env, req, login[1]), 302);
+      if (u.pathname === "/more") {
+        for (const to of Object.keys(NAMES)) {
+          const on = u.searchParams.get(to);
+          if (on === "1" && !(await env.KV.get(to + "_since"))) await env.KV.put(to + "_since", localDate(cfg(env).tz));
+          if (on === "0") await env.KV.delete(to + "_since");
+        }
+        const to = u.searchParams.get("to"), file = u.searchParams.get("file");
+        if (!to) return J(await moreStatus(env));
+        const e = NAMES[to] && (await schedule(env, true)).find((x) => x.stem === file);
+        return e ? J(await send(env, to, e, u.searchParams.get("probe") === "1", moreLog(env))) : J({ error: "to must be yt or fb, and file one of the plan's stems" }, 404);
+      }
       if (u.pathname === "/insights") {
         const days = Math.min(365, Math.max(1, Number(u.searchParams.get("days")) || 30));
         const rows = await insightsRows(env, days);
