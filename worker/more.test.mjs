@@ -14,13 +14,17 @@ assert(!wants("yt", reel, "2026-12-23", "2026-12-20"), "nothing from before it w
 assert(!wants("yt", { ...reel, posted: null }, "2026-12-22", "2026-12-20"), "Instagram first");
 assert(!wants("yt", reel, "2026-12-01", "2026-12-23"), "never late");
 globalThis.FixedLengthStream = class extends TransformStream { constructor() { super(); } };
-const calls = []; let fail = false, video;
+const calls = []; let fail = false, hidden = null, two = false, video;
 globalThis.fetch = async (url, o = {}) => {
   url = String(url); const body = o.body instanceof URLSearchParams ? Object.fromEntries(o.body) : o.body; calls.push({ url, body });
   if (url.endsWith("r.mp4")) return new Response("VIDEO", { headers: { "content-length": "5" } });
   if (url.includes("oauth2.googleapis")) return Response.json({ access_token: "t", refresh_token: "keep", scope: "x/youtube.upload" });
   if (url.includes("uploadType=resumable")) { video = JSON.parse(o.body); return fail ? new Response("no", { status: 403 }) : new Response("", { headers: { location: "https://up/1" } }); }
   if (url === "https://up/1") { assert.equal(await new Response(o.body).text(), "VIDEO"); return Response.json({ id: "yt1", status: { privacyStatus: video.status.privacyStatus } }); }
+  if (url.includes("/me/accounts") && two) return Response.json({ data: [{ id: "o", name: "Other", access_token: "ot" }, { id: "m", name: "Mine", access_token: "mt" }] });
+  if (url.includes("/me/accounts") && hidden) return Response.json({ data: [] });
+  if (url.includes("/debug_token")) return Response.json({ data: { scopes: ["pages_show_list"], granular_scopes: [{ scope: "pages_show_list", target_ids: hidden }, { scope: "pages_manage_posts", target_ids: hidden }] } });
+  if (url.includes("/biz?")) return Response.json({ id: "biz", name: "Business Page", access_token: "bt" });
   if (url.includes("/me/accounts")) return Response.json({ data: [{ id: "p", name: "Page", access_token: "pt" }] });
   if (url.includes("oauth/access_token")) return Response.json({ access_token: "ut" });
   return Response.json({ id: "fb" + calls.length });
@@ -34,6 +38,16 @@ for (const to of ["yt", "fb"]) {
   await finishLogin(env, req(`/${to}/callback?code=1&state=${state}`), to);
   await assert.rejects(finishLogin(env, req(`/${to}/callback?code=1&state=${state}`), to));
 }
+// a Page Facebook leaves out of the list is still found from the login itself, and no Page at all is still refused
+const fbLogin = async () => finishLogin(env, req(`/fb/callback?code=1&state=${new URL(await loginUrl(env, req("/fb/auth"), "fb")).searchParams.get("state")}`), "fb");
+const listed = kv.get("fb_page");
+hidden = ["biz"]; await fbLogin(); assert.equal(JSON.parse(kv.get("fb_page")).id, "biz");
+hidden = []; await assert.rejects(fbLogin(), /Pages ticked: 0/);
+// two Pages allowed: only the one named in FB_PAGE is used, never a guess
+two = true; hidden = null; await assert.rejects(fbLogin(), /exactly one/);
+env.FB_PAGE = "Nope"; await assert.rejects(fbLogin(), /exactly one/);
+env.FB_PAGE = "Mine"; await fbLogin(); assert.equal(JSON.parse(kv.get("fb_page")).id, "m"); delete env.FB_PAGE; two = false;
+hidden = null; kv.set("fb_page", listed);
 assert.equal((await pending(env, [reel, car], "2026-12-20")).length, 0, "connected is not on");
 kv.set("yt_since", "2026-12-22"); kv.set("fb_since", "2026-12-22");
 assert.equal((await pending(env, [reel, car], "2026-12-20")).length, 3);

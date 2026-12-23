@@ -75,7 +75,7 @@ All need `?key=<ADMIN_KEY>`:
 `worker/more.js` sends each post on after Instagram has it. Both are optional and start **off**.
 
 - **YouTube:** turn on the YouTube Data API v3 in a Google Cloud project, publish the app, make a Web OAuth client with the redirect URI `https://<your-worker>.workers.dev/yt/callback`, and set the secrets `YT_CLIENT_ID` and `YT_CLIENT_SECRET`. Open `/yt/auth?key=<ADMIN_KEY>`, then turn it on with `/more?key=<ADMIN_KEY>&yt=1`. Reels only: YouTube has no carousels.
-- **Facebook Page:** set `FB_APP_ID` and `FB_APP_SECRET`, open `/fb/auth?key=<ADMIN_KEY>`, then `/more?key=<ADMIN_KEY>&fb=1`. Leave it off if Instagram's own sharing already reaches Facebook, or everything posts twice.
+- **Facebook Page:** set `FB_APP_ID` and `FB_APP_SECRET`, open `/fb/auth?key=<ADMIN_KEY>`, then `/more?key=<ADMIN_KEY>&fb=1`. The Meta app needs the use case "Manage everything on your Page" with `pages_show_list`, `pages_read_engagement`, `pages_manage_posts` and `business_management`, the redirect URI `https://<your-worker>.workers.dev/fb/callback`, and must be **published**, or only you see the posts. Allowing several Pages? Name the one to use in the `FB_PAGE` var. Instagram's own sharing skips posts made by a Worker, so turn it off or posts made by hand show twice.
 - `/more?key=<ADMIN_KEY>&to=yt&file=<name>&probe=1` uploads one reel as private, to look at first.
 
 Only posts dated on or after the day you turn it on go out, never twice, and a problem there never holds up Instagram.
@@ -89,8 +89,18 @@ Only posts dated on or after the day you turn it on go out, never twice, and a p
 | Instagram | this Worker | on |
 | YouTube Shorts | this Worker | on since 2026-12-22 |
 | Pinterest | Pinterest pulls from Instagram by itself | connected, up to 3 days behind |
-| Facebook | Instagram's own sharing | turned on, not confirmed yet |
-| TikTok (@mybiblelensapp) | by hand in TikTok Studio's scheduler | TikTok does not approve tools made for your own account |
+| Facebook | this Worker (Instagram's own sharing skips posts made by a Worker) | on since 2026-12-22 |
+| TikTok (@mybiblelensapp) | by hand for now; `worker/tiktok.js` (its own Worker, poster.mybiblelens.us) takes over if TikTok approves the app | sent for review 2026-12-22 |
+
+### If posts stop: the login ended
+
+Changing the Facebook or Instagram password, or a security check there, logs the Worker out. `/status` then shows "session has been invalidated" under `last_error`.
+
+1. In the browser, switch Instagram to the account that posts. Any other account gets "Insufficient Developer Role".
+2. Open `/auth` and click Allow. For Facebook, open `/fb/auth?key=<ADMIN_KEY>` again.
+3. Nothing is lost: the hourly job retries anything due in the last 2 days.
+
+Deploying or setting secrets for @mybiblelens: always add `-c wrangler.mybiblelens.jsonc` (or `-c wrangler.tiktok.jsonc`), or wrangler makes a new, empty Worker.
 
 ## Reading your results
 

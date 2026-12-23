@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MyBibleLens: post to TikTok</title>
+<link rel="icon" href="https://mybiblelens.us/favicon-32x32.png">
+<style>
+:root{--ink:#2b1a10;--soft:#6d5646;--line:#e2d3bd;--paper:#fffaf0;--bg:#f4e9d8;--gold:#845000}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 ui-rounded,-apple-system,"Segoe UI",sans-serif}
+header{background:#2b1a10;color:#fff3da;padding:14px 24px;display:flex;align-items:center;gap:12px}
+header img{width:38px;height:38px;border-radius:9px}header b{font-size:19px}header span{opacity:.75}
+main{max-width:1060px;margin:28px auto;padding:0 20px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:24px;margin-bottom:20px}
+h1{font-size:26px;margin:0 0 8px}h2{font-size:18px;margin:0 0 12px}p{margin:0 0 12px}small,.soft{color:var(--soft)}
+button,.btn{font:inherit;font-weight:650;border:0;border-radius:10px;padding:12px 20px;background:var(--gold);color:#fff;cursor:pointer;text-decoration:none;display:inline-block}
+button:disabled{background:#cbbba6;cursor:not-allowed}.tt{background:#000}.plain{background:none;color:var(--gold);padding:6px 8px}
+:focus-visible{outline:3px solid #1565c0;outline-offset:2px}
+.who{display:flex;align-items:center;gap:14px}.who img{width:52px;height:52px;border-radius:50%;background:#ddd}.who div{flex:1}
+.cols{display:grid;grid-template-columns:300px 1fr;gap:28px}@media(max-width:760px){.cols{grid-template-columns:1fr}}
+video{width:100%;aspect-ratio:9/16;border-radius:12px;background:#000}
+label{display:block;font-weight:650;margin:16px 0 6px}label.row{display:flex;gap:10px;align-items:center;font-weight:500;margin:8px 0}
+label.off{color:#a5968a}input[type=checkbox]{width:19px;height:19px;accent-color:var(--gold)}
+select,textarea,input[type=datetime-local]{width:100%;font:inherit;padding:10px 12px;border:1px solid #cdb999;border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:170px}.box{border:1px solid var(--line);border-radius:12px;padding:6px 14px 10px;margin-top:16px}
+.note{background:#fdf0cf;border-radius:10px;padding:10px 14px;margin:10px 0}.bad{background:#fbe0dc;color:#7c1a12}.good{background:#dff0dc;color:#1f5a22}
+.job{display:flex;gap:12px;align-items:center;border-top:1px solid var(--line);padding:10px 0}.job div{flex:1}
+footer{text-align:center;padding:0 0 30px;color:var(--soft)}a{color:var(--gold)}
+</style>
+</head>
+<body>
+<header><img src="https://mybiblelens.us/android-chrome-192x192.png" alt=""><b>MyBibleLens</b><span>Post to TikTok</span></header>
+<main>
+  <div id="msg" class="note" role="status" hidden></div>
+  <section class="card" id="locked"><h1>Post MyBibleLens videos to TikTok</h1>
+    <p>MyBibleLens makes short videos about Bible verses on Scripture Canvas. Our team uses this page to check each finished video and post it to our TikTok account.</p>
+    <p class="soft">This page is for the MyBibleLens team. Looking for the app? <a href="https://mybiblelens.us/">Visit mybiblelens.us</a>.</p></section>
+  <section class="card" id="login" hidden><h1>Connect your TikTok</h1>
+    <p>Log in with TikTok to choose the account these videos go to. Nothing is posted until you press Post.</p>
+    <a class="btn tt" href="/login">Log in with TikTok</a></section>
+  <div id="app" hidden>
+    <section class="card who"><img id="pic" alt=""><div><b id="name"></b><br><small>Posting to TikTok as <span id="nick"></span></small></div><button class="plain" id="logout">Disconnect</button></section>
+    <form class="card cols" id="form">
+      <div><h2>Preview</h2><video id="prev" controls playsinline preload="metadata"></video><small id="len"></small></div>
+      <div>
+        <label for="video" style="margin-top:0">Video</label><select id="video"></select>
+        <label for="when">When</label><select id="when"><option value="now">Post now</option><option value="later">Schedule for later</option><option value="draft">Send to my TikTok drafts</option></select>
+        <input type="datetime-local" id="at" aria-label="Day and time" style="margin-top:8px" hidden>
+        <div id="set"><label for="title">Caption</label><textarea id="title" maxlength="2200"></textarea><small id="count"></small>
+        <label for="privacy">Who can view this video</label><select id="privacy" required></select>
+        <label>Allow people to</label>
+        <label class="row"><input type="checkbox" id="comment">Comment</label>
+        <label class="row"><input type="checkbox" id="duet">Duet</label>
+        <label class="row"><input type="checkbox" id="stitch">Stitch</label>
+        <div class="box">
+          <label class="row"><input type="checkbox" id="disclose"><b>Disclose video content</b></label>
+          <small>Turn on if this video promotes goods or services in exchange for something of value. It can promote you, a third party, or both.</small>
+          <div id="kinds" hidden>
+            <label class="row"><input type="checkbox" id="brand">Your brand</label><small>You are promoting yourself or your own business.</small>
+            <label class="row"><input type="checkbox" id="branded">Branded content</label><small>You are promoting another brand or a third party.</small>
+            <div class="note" id="tag" hidden></div>
+          </div>
+        </div>
+        </div>
+        <p style="margin-top:18px" id="agree"></p>
+        <span id="wrap"><button id="post" type="submit">Post to TikTok</button></span>
+        <p id="need" role="status" style="margin-top:10px;font-weight:700"></p>
+        <p class="soft" style="margin-top:10px">After you post, it can take a few minutes for the video to process and show on your profile.</p>
+      </div>
+    </form>
+    <section class="card" id="list" hidden><h2>Scheduled</h2><div id="jobs"></div></section>
+  </div>
+</main>
+<footer><a href="https://mybiblelens.us/terms/">Terms</a> &nbsp; <a href="https://mybiblelens.us/privacy/">Privacy</a></footer>
+<script>
+const $ = (id) => document.getElementById(id), show = (id, on) => ($(id).hidden = !on);
+const VIEW = { PUBLIC_TO_EVERYONE: "Everyone", MUTUAL_FOLLOW_FRIENDS: "Friends", FOLLOWER_OF_CREATOR: "Followers", SELF_ONLY: "Only me" };
+const NEED = "You need to indicate if your content promotes yourself, a third party, or both.", NOTPRIV = "Branded content visibility cannot be set to private.";
+const link = (t, p) => `<a target="_blank" rel="noopener" href="https://www.tiktok.com/legal/page/global/${p}/en">${t}</a>`;
+let me, busy = false, tooLong = false;
+const note = (t, kind = "") => { $("msg").textContent = t; $("msg").className = "note " + kind; show("msg", !!t); if (t) scrollTo({ top: 0, behavior: "smooth" }); };
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {});
+  const j = await r.json(); if (!r.ok) throw new Error(j.error); return j;
+}
+function pick() {
+  const v = me.videos.find((x) => x.stem === $("video").value); if (!v) return;
+  $("prev").src = v.url; $("title").value = v.title; tooLong = false; rules();
+}
+function rules() {
+  const on = $("disclose").checked, brand = on && $("brand").checked, paid = on && $("branded").checked;
+  show("kinds", on); show("tag", brand || paid); $("tag").textContent = `Your video will be labeled as '${paid ? "Paid partnership" : "Promotional content"}'`;
+  const only = [...$("privacy").options].find((o) => o.value === "SELF_ONLY");
+  if (only) { only.disabled = paid; only.title = paid ? NOTPRIV : ""; only.textContent = "Only me" + (paid ? " (" + NOTPRIV + ")" : ""); if (paid && only.selected) $("privacy").value = ""; }
+  $("agree").innerHTML = "By posting, you agree to TikTok's " + (paid ? link("Branded Content Policy", "bc-policy") + " and " : "") + link("Music Usage Confirmation", "music-usage-confirmation") + ".";
+  const missing = on && !brand && !paid, later = $("when").value === "later", draft = $("when").value === "draft";
+  show("at", later); show("set", !draft); $("post").textContent = busy ? "Sending..." : draft ? "Send to drafts" : later ? "Schedule" : "Post to TikTok";
+  $("post").disabled = busy || tooLong || (!draft && (missing || !$("privacy").value)) || (later && !$("at").value) || !$("video").value;
+  $("need").textContent = $("wrap").title = $("post").title = draft ? "" : missing ? NEED : !$("privacy").value ? "To post, first choose who can view this video." : "";
+  $("count").textContent = $("title").value.length + " / 2200";
+}
+function jobs() {
+  show("list", me.jobs.length); $("jobs").replaceChildren(...me.jobs.map((j) => {
+    const d = document.createElement("div"), t = document.createElement("div"); d.className = "job";
+    t.textContent = `${j.video}, ${new Date(j.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}: ${j.state}${j.error ? " (" + j.error + ")" : ""}`; d.append(t);
+    if (j.state === "waiting") { const b = document.createElement("button"); b.className = "plain"; b.textContent = "Cancel"; b.onclick = async () => { await api("/api/cancel", { id: j.id }); load(); }; d.append(b); }
+    return d; }));
+}
+async function load() {
+  try { me = await api("/api/me"); } catch (e) { note(e.message, "bad"); show("login", true); return; }
+  show("login", !me.connected); show("app", me.connected); if (!me.connected) return;
+  $("pic").src = me.user.avatar_url; $("name").textContent = me.user.display_name; $("nick").textContent = me.creator.creator_nickname;
+  $("video").replaceChildren(...me.videos.map((v) => new Option(v.stem.replaceAll("-", " "), v.stem)));
+  $("privacy").replaceChildren(new Option("Choose one", ""), ...me.creator.privacy_level_options.map((o) => { const x = new Option(VIEW[o] || o, o); if (me.onlyMe && o !== "SELF_ONLY") { x.disabled = true; x.textContent += " (after TikTok approves this app)"; } return x; }));
+  for (const k of ["comment", "duet", "stitch"]) { $(k).checked = false; $(k).disabled = me.creator[k + "_disabled"]; $(k).parentElement.classList.toggle("off", $(k).disabled); $(k).parentElement.title = $(k).disabled ? "Turned off in your TikTok settings" : ""; }
+  jobs(); pick();
+}
+$("prev").onloadedmetadata = () => { const s = Math.round($("prev").duration), max = me.creator.max_video_post_duration_sec; tooLong = s > max; $("len").textContent = `${s} seconds` + (tooLong ? `. Your account can post up to ${max} seconds.` : ""); rules(); };
+$("video").onchange = pick; $("form").oninput = rules;
+$("logout").onclick = async () => { await api("/api/logout", {}); location.reload(); };
+$("form").onsubmit = async (e) => {
+  e.preventDefault(); busy = true; rules(); note("Sending your video to TikTok...");
+  const c = (id) => $(id).checked;
+  try {
+    const r = await api("/api/post", { video: $("video").value, title: $("title").value, privacy: $("privacy").value, comment: c("comment"), duet: c("duet"), stitch: c("stitch"), disclose: c("disclose"), brand: c("brand"), branded: c("branded"), draft: $("when").value === "draft", at: $("when").value === "later" ? new Date($("at").value).getTime() : 0 });
+    if (r.job) { note("Scheduled. TikTok gets it at the time you picked.", "good"); me.jobs.unshift(r.job); jobs(); }
+    else for (let i = 0; ; i++) {
+      const s = await api("/api/status?id=" + encodeURIComponent(r.publish_id));
+      if (s.status === "PUBLISH_COMPLETE") { note("Posted to TikTok. It can take a few minutes to show on your profile.", "good"); break; }
+      if (s.status === "SEND_TO_USER_INBOX") { note("Sent. Open your TikTok inbox notification to finish and post it.", "good"); break; }
+      if (s.status === "FAILED") throw new Error("TikTok could not post it: " + s.fail_reason);
+      if (i > 60) { note("TikTok is still working on it. Check your profile in a few minutes."); break; }
+      note("TikTok is processing your video. This can take a few minutes..."); await new Promise((f) => setTimeout(f, 4000));
+    }
+  } catch (err) { note(err.message, "bad"); }
+  busy = false; rules();
+};
+if (location.hash) { note(decodeURIComponent(location.hash.slice(1)), "bad"); history.replaceState(null, "", "/"); }
+if (document.body.classList.contains("in")) { show("locked", false); load(); }
+</script>
+</body>
+</html>

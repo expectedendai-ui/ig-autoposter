@@ -6,7 +6,9 @@
 // Secrets: YT_CLIENT_ID, YT_CLIENT_SECRET, FB_APP_ID, FB_APP_SECRET. Vars: FOOTER, FOOTER_TAGS, SITE (all optional).
 
 const FB = "https://graph.facebook.com";
-const FB_SCOPE = "pages_show_list,pages_read_engagement,pages_manage_posts";
+const jget = async (url) => (await fetch(url)).json();
+// business_management: without it Facebook hides a Page that a business portfolio owns. Only the Page's own token is kept.
+const FB_SCOPE = "pages_show_list,pages_read_engagement,pages_manage_posts,business_management";
 const form = (o) => new URLSearchParams(o);
 const jpost = async (url, params) => (await fetch(url, { method: "POST", body: form(params) })).json();
 const isVideo = (u) => /\.(mp4|mov|m4v)(\?|$)/i.test(u || "");
@@ -99,7 +101,7 @@ export async function send(env, to, e, probe, log) {
 // ---- sign-in ----
 const LOGIN = {
   yt: (env, redirect_uri, state) => "https://accounts.google.com/o/oauth2/v2/auth?" + form({ client_id: env.YT_CLIENT_ID, redirect_uri, state, response_type: "code", access_type: "offline", prompt: "consent", scope: "https://www.googleapis.com/auth/youtube.upload" }),
-  fb: (env, redirect_uri, state) => "https://www.facebook.com/dialog/oauth?" + form({ client_id: env.FB_APP_ID, redirect_uri, state, response_type: "code", scope: FB_SCOPE }),
+  fb: (env, redirect_uri, state) => "https://www.facebook.com/dialog/oauth?" + form({ client_id: env.FB_APP_ID, redirect_uri, state, response_type: "code", auth_type: "rerequest", scope: FB_SCOPE }),
 };
 const back = (req, to) => new URL(`/${to}/callback`, req.url).toString();
 export async function loginUrl(env, req, to) {
@@ -126,8 +128,19 @@ export async function finishLogin(env, req, to) {
   if (!short.access_token) throw new Error("Facebook: " + JSON.stringify(short.error || short).slice(0, 300));
   const long = await jpost(`${FB}/oauth/access_token`, { ...app, grant_type: "fb_exchange_token", fb_exchange_token: short.access_token });
   if (!long.access_token) throw new Error("Facebook: " + JSON.stringify(long.error || long).slice(0, 300));
-  const pages = (await (await fetch(`${FB}/me/accounts?` + form({ fields: "id,name,access_token", access_token: long.access_token }))).json()).data || [];
-  if (pages.length !== 1) throw new Error(pages.length ? `pick exactly one Page when Facebook asks (you picked ${pages.map((p) => p.name).join(", ")})` : "no Facebook Page was picked; a personal profile will not work");
+  const fields = "id,name,access_token", access_token = long.access_token;
+  let pages = (await jget(`${FB}/me/accounts?` + form({ fields, access_token }))).data || [], why = "";
+  if (!pages.length) {
+    // A Page owned by a business portfolio is often missing from that list, but the token still names the Pages that were ticked.
+    const t = (await jget(`${FB}/debug_token?` + form({ input_token: access_token, access_token: `${env.FB_APP_ID}|${env.FB_APP_SECRET}` }))).data || {};
+    const ids = [...new Set((t.granular_scopes || []).filter((g) => g.scope.startsWith("pages_")).flatMap((g) => g.target_ids || []))];
+    const found = await Promise.all(ids.map((id) => jget(`${FB}/${id}?` + form({ fields, access_token }))));
+    pages = found.filter((p) => p.access_token);
+    why = ` (permissions given: ${(t.scopes || []).join(", ") || "none"}; Pages ticked: ${ids.length}${found.find((p) => p.error) ? "; " + found.find((p) => p.error).error.message : ""})`;
+  }
+  const named = pages.filter((p) => p.name === env.FB_PAGE);
+  if (named.length) pages = named; // several Pages allowed: use the one set in the config
+  if (pages.length !== 1) throw new Error(pages.length ? `pick exactly one Page when Facebook asks (you picked ${pages.map((p) => p.name).join(", ")})` : "no Facebook Page was picked; a personal profile will not work" + why);
   await env.KV.put("fb_page", JSON.stringify({ id: pages[0].id, name: pages[0].name, token: pages[0].access_token }));
   return `the Facebook Page "${pages[0].name}"`;
 }

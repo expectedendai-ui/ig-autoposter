@@ -1,0 +1,14 @@
+{
+  // The TikTok page, a separate Worker from the Instagram poster (tiktok.js). Deploy with:
+  //   npx wrangler deploy -c wrangler.tiktok.jsonc
+  // Secrets (set once, same -c flag): TT_CLIENT_KEY, TT_CLIENT_SECRET, ADMIN_KEY.
+  "name": "mybiblelens-tiktok",
+  "main": "tiktok-worker.js",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "poster.mybiblelens.us", "custom_domain": true }],
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": { "enabled": true },
+  "services": [{ "binding": "POSTER", "service": "mybiblelens-poster" }],
+  "kv_namespaces": [{ "binding": "KV", "id": "15872557f2084a60bc63028259b87f52" }]
+}
